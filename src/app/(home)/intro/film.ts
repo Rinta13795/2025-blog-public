@@ -121,12 +121,12 @@ export function createFilm(svg: SVGSVGElement, { photos, tagline, name, subline 
 	h('feGaussianBlur', { stdDeviation: 90 }, blur)
 	const bubbles = h('g', { filter: 'url(#intro-bubble-blur)' }, svg)
 	const bubbleColors = siteContent.backgroundColors.length ? siteContent.backgroundColors : [C.gold, C.soft, C.cream]
-	;[
+	const bubbleList = [
 		[-760, 560, 420],
 		[-120, 700, 380],
 		[620, 560, 440],
 		[980, -520, 300]
-	].forEach(([cx, cy, r], i) => h('circle', { cx, cy, r, fill: bubbleColors[i % bubbleColors.length] }, bubbles))
+	].map(([cx, cy, r], i) => ({ el: h('circle', { cx, cy, r, fill: bubbleColors[i % bubbleColors.length] }, bubbles), cx, cy, i }))
 
 	// ================= 序章：点 → 涟漪 → RINTA =================
 	const g0 = h('g', {}, svg)
@@ -135,8 +135,8 @@ export function createFilm(svg: SVGSVGElement, { photos, tagline, name, subline 
 		el: h('circle', { r: 0, fill: 'none', stroke: C.brand, 'stroke-width': 3 }, g0)
 	}))
 	const preDot = h('circle', { r: 0, fill: C.soft }, g0)
-	const burst = h('circle', { r: 0, fill: 'none', stroke: C.soft, 'stroke-width': 8 }, g0)
-	const burst2 = h('circle', { r: 0, fill: 'none', stroke: C.gold, 'stroke-width': 4 }, g0)
+	const burst = h('circle', { r: 0, fill: 'none', stroke: C.edge, 'stroke-width': 3 }, g0)
+	const burst2 = h('circle', { r: 0, fill: 'none', stroke: C.brand, 'stroke-width': 1.5 }, g0)
 	const wordmark = h('g', {}, g0)
 	const wordLetters = [...name.toUpperCase()].map((ch, i, all) => {
 		const el = h(
@@ -176,16 +176,16 @@ export function createFilm(svg: SVGSVGElement, { photos, tagline, name, subline 
 		// 落点：光环炸开，RINTA 一个字一个字弹出来
 		const b = seg(t, -2, -1.25, E.outExpo)
 		burst.setAttribute('r', String(b * 1300))
-		burst.setAttribute('opacity', String(b > 0 ? 1 - seg(t, -1.9, -1.25) : 0))
+		burst.setAttribute('opacity', String(b > 0 ? 0.8 * (1 - seg(t, -1.9, -1.25)) : 0))
 		const b2 = seg(t, -1.95, -1.1, E.outExpo)
 		burst2.setAttribute('r', String(b2 * 900))
-		burst2.setAttribute('opacity', String(b2 > 0 ? 1 - seg(t, -1.85, -1.1) : 0))
-		const beat = Math.max(pulse(t, -1.05, 0.3), pulse(t, -0.05, 0.3))
-		const exit = seg(t, -0.4, 0, E.in)
-		set(wordmark, { transform: tf(0, -40, 0, (1 + 0.035 * beat) * (1 + 0.5 * exit)), opacity: 1 - exit })
+		burst2.setAttribute('opacity', String(b2 > 0 ? 0.5 * (1 - seg(t, -1.85, -1.1)) : 0))
+		const beat = Math.max(pulse(t, -1.05, 0.4), pulse(t, -0.05, 0.4))
+		const exit = seg(t, -0.5, 0, E.inOut)
+		set(wordmark, { transform: tf(0, -40 - 30 * exit, 0, (1 + 0.012 * beat) * (1 + 0.06 * exit)), opacity: 1 - exit })
 		wordLetters.forEach(({ el, x }, i) => {
-			const p = seg(t, -2 + i * 0.07, -2 + i * 0.07 + 0.4, E.outBack)
-			set(el, { transform: `translate(${x} ${(1 - p) * 120}) rotate(${(1 - p) * -14}) scale(${Math.max(0.0001, p)})`, opacity: p > 0 ? 1 : 0 })
+			const p = seg(t, -2 + i * 0.07, -2 + i * 0.07 + 0.6, E.out)
+			set(el, { transform: `translate(${x} ${(1 - p) * 40}) scale(${0.96 + 0.04 * p})`, opacity: p })
 		})
 		const ln = seg(t, -1.6, -1.1, E.out)
 		set(wordLine, { 'stroke-dasharray': 460, 'stroke-dashoffset': 460 * (1 - ln) })
@@ -197,71 +197,93 @@ export function createFilm(svg: SVGSVGElement, { photos, tagline, name, subline 
 		})
 	}
 
-	// ================= 场景 1：光圈扇叶 =================
-	const g1 = h('g', {}, svg)
-	const fan = h('g', {}, g1)
-	const fanColors = [C.glass, 'url(#intro-cyan)', C.glass, C.glass, 'url(#intro-gold)', C.glass]
-	const blades = fanColors.map((fill, i) => {
-		const g = h('g', {}, fan)
-		h('path', { d: sector(70, 540, i * 60 + 8, i * 60 + 52), fill, stroke: C.edge, 'stroke-width': 3 }, g)
-		h('path', { d: sector(560, 600, i * 60 + 14, i * 60 + 46), fill: C.brand, opacity: 0.55 }, g)
-		return { g, mid: i * 60 + 30 }
-	})
-	const fanRing = h('circle', { r: 660, fill: 'none', stroke: C.edge, 'stroke-width': 2, 'stroke-dasharray': '4 16' }, fan)
-	h('circle', { r: 70, fill: C.cream }, fan)
-	h('circle', { r: 70, fill: 'none', stroke: C.brand, 'stroke-width': 6 }, fan)
-	const fanStar = h('path', { d: sparkle(38), fill: C.soft }, fan)
-
-	// ================= 场景 2：胶片盘 + 胶片带 =================
-	const g2 = h('g', {}, svg)
-	const cam2 = h('g', {}, g2)
-	const reel = (r: number, fill: string, parent: Element) => {
-		const g = h('g', {}, parent)
-		h('circle', { r, fill, stroke: C.edge, 'stroke-width': r * 0.05 }, g)
-		h('circle', { r: r * 0.86, fill: 'none', stroke: C.brand, 'stroke-width': 2, 'stroke-dasharray': '3 10' }, g)
-		for (let i = 0; i < 6; i++) {
-			const [x, y] = polar(r * 0.56, i * 60)
-			h('circle', { cx: x, cy: y, r: r * 0.22, fill: C.paper, stroke: C.edge, 'stroke-width': 3 }, g)
-		}
-		h('circle', { r: r * 0.16, fill: LINEAR, stroke: C.edge, 'stroke-width': 4 }, g)
-		h('path', { d: sparkle(r * 0.1), fill: C.edge }, g)
-		return g
-	}
-	const reelA = reel(170, C.glass, cam2)
-	const reelB = reel(105, C.glass, cam2)
-	const tape = h('path', { d: 'M-300 0 C -120 160, 40 40, 60 200', fill: 'none', stroke: C.brand, 'stroke-width': 6, 'stroke-linecap': 'round' }, cam2)
-
-	const holes = h('pattern', { id: 'intro-holes', width: 44, height: 232, patternUnits: 'userSpaceOnUse', x: 0, y: -116 }, defs)
-	h('rect', { x: 12, y: 10, width: 20, height: 14, rx: 3, fill: C.paper }, holes)
-	h('rect', { x: 12, y: 208, width: 20, height: 14, rx: 3, fill: C.paper }, holes)
-	const stripWrap = h('g', {}, cam2)
-	const strip = h('g', {}, stripWrap)
-	const frameCount = 9
-	const stripLen = frameCount * 300 + 300
-	h('rect', { x: -stripLen / 2, y: -116, width: stripLen, height: 232, fill: C.glass, stroke: C.edge, 'stroke-width': 3 }, strip)
-	h('rect', { x: -stripLen / 2, y: -116, width: stripLen, height: 232, fill: 'url(#intro-holes)' }, strip)
+	// ================= 场景 1、2：博客同款的毛玻璃卡片 =================
+	// 照博客首页的样子：白色毛玻璃卡片 + 白描边 + 很淡的阴影，轻轻浮进来，不闪、不转、不硬切。
+	const shadow = h('filter', { id: 'intro-card-shadow', x: '-30%', y: '-30%', width: '160%', height: '180%' }, defs)
+	h('feDropShadow', { dx: 0, dy: 26, stdDeviation: 22, 'flood-color': '#000', 'flood-opacity': 0.06 }, shadow)
 	const pics = photos.length ? photos : []
-	for (let i = 0; i < frameCount; i++) {
-		const x = -stripLen / 2 + 170 + i * 300
-		const id = `intro-frame-${i}`
-		const clip = h('clipPath', { id }, defs)
-		h('rect', { x, y: -78, width: 260, height: 156, rx: 10 }, clip)
-		const fill = [C.brand, C.gold, C.soft, C.cream][i % 4]
-		h('rect', { x, y: -78, width: 260, height: 156, rx: 10, fill }, strip)
-		if (pics.length) {
-			h('image', { href: pics[i % pics.length], x, y: -78, width: 260, height: 156, preserveAspectRatio: 'xMidYMid slice', 'clip-path': `url(#${id})` }, strip)
-		} else {
-			h('path', { d: sparkle(30), fill: C.brand, transform: `translate(${x + 130} 0)` }, strip)
-		}
-		h('rect', { x, y: -78, width: 260, height: 156, rx: 10, fill: 'none', stroke: C.edge, 'stroke-width': 5 }, strip)
+	let clipSeq = 0
+	const roundClip = (x: number, y: number, w: number, hh: number, r: number) => {
+		const id = `intro-clip-${clipSeq++}`
+		const c = h('clipPath', { id }, defs)
+		h('rect', { x, y, width: w, height: hh, rx: r }, c)
+		return `url(#${id})`
 	}
-	const r2 = rng(7)
-	const sparks2 = Array.from({ length: 8 }, (_, i) => {
-		const el = h('path', { d: sparkle(20 + r2() * 26), fill: i % 2 ? C.soft : C.gold, stroke: C.edge, 'stroke-width': 2 }, cam2)
-		return { el, x: lerp(-460, 460, r2()), y: lerp(-380, 380, r2()), t: 2 + [0.75, 1, 1.25, 1.5][i % 4] + (i > 3 ? 0.02 : 0) }
-	})
-	const wipeGold = h('circle', { r: 0, fill: C.gold }, g2)
+	// 一张卡片：外层 g 负责位置/动画，里面画卡片底和内容（坐标以卡片中心为原点）
+	const card = (w: number, hh: number, parent: Element) => {
+		const g = h('g', {}, parent)
+		const r = Math.min(w, hh) * 0.2
+		h('rect', { x: -w / 2, y: -hh / 2, width: w, height: hh, rx: r, fill: C.glass, stroke: C.edge, 'stroke-width': 2, filter: 'url(#intro-card-shadow)' }, g)
+		return { g, r }
+	}
+	const photo = (g: Element, i: number, x: number, y: number, w: number, hh: number, r: number) => {
+		if (!pics.length) {
+			h('rect', { x, y, width: w, height: hh, rx: r, fill: C.soft, opacity: 0.35 }, g)
+			return
+		}
+		h('image', { href: pics[i % pics.length], x, y, width: w, height: hh, preserveAspectRatio: 'xMidYMid slice', 'clip-path': roundClip(x, y, w, hh, r) }, g)
+	}
+	const textLines = (g: Element, x: number, y: number, widths: number[], gap = 30) =>
+		widths.forEach((w, i) => h('rect', { x, y: y + i * gap, width: w, height: 12, rx: 6, fill: C.brand, opacity: i === 0 ? 0.35 : 0.14 }, g))
 
+	const g1 = h('g', {}, svg)
+	type Card = { g: SVGGElement; x: number; y: number; from: [number, number]; at: number }
+	const cards1: Card[] = []
+	const add = (w: number, hh: number, x: number, y: number, from: [number, number], at: number, draw: (g: SVGGElement, r: number) => void) => {
+		const c = card(w, hh, g1)
+		draw(c.g, c.r)
+		cards1.push({ g: c.g, x, y, from, at })
+	}
+	// 左：导航卡（几行字）
+	add(250, 330, -420, -30, [-120, 0], 0, g => {
+		h('circle', { cx: -70, cy: -120, r: 22, fill: C.soft, opacity: 0.6 }, g)
+		h('rect', { x: -38, y: -130, width: 80, height: 18, rx: 9, fill: C.brand, opacity: 0.45 }, g)
+		h('rect', { x: -95, y: -62, width: 190, height: 40, rx: 16, fill: C.cream }, g)
+		textLines(g, -60, -48, [90, 70, 80, 60, 74], 42)
+	})
+	// 中上：照片卡
+	add(400, 210, 0, -270, [0, -80], 0.25, (g, r) => photo(g, 0, -184, -89, 368, 178, r * 0.8))
+	// 中：打招呼卡（头像 + 渐变名字）
+	add(400, 300, 0, 40, [0, 90], 0.5, g => {
+		h('circle', { cx: 0, cy: -48, r: 58, fill: C.cream, stroke: C.edge, 'stroke-width': 4 }, g)
+		if (pics.length) h('image', { href: pics[1 % pics.length], x: -56, y: -104, width: 112, height: 112, preserveAspectRatio: 'xMidYMid slice', 'clip-path': roundClip(-56, -104, 112, 112, 56) }, g)
+		const hi = h('text', { y: 60, 'text-anchor': 'middle', 'font-size': 30, 'font-family': "'Averia Gruesa Libre','PingFang SC',sans-serif", fill: C.ink, opacity: 0.75 }, g)
+		hi.textContent = 'Hi, I’m'
+		const nm = h('text', { y: 106, 'text-anchor': 'middle', 'font-size': 44, 'letter-spacing': 2, 'font-family': "'Averia Gruesa Libre','PingFang SC',sans-serif", fill: LINEAR }, g)
+		nm.textContent = name
+	})
+	// 右上：小时钟卡
+	add(240, 130, 400, -240, [120, 0], 0.75, g => {
+		h('rect', { x: -95, y: -44, width: 190, height: 88, rx: 26, fill: C.paper, opacity: 0.8 }, g)
+		const tx = h('text', { y: 2, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 50, 'letter-spacing': 6, 'font-family': "'SF Mono',Menlo,monospace", fill: C.ink, opacity: 0.7 }, g)
+		tx.textContent = '21:58'
+	})
+	// 右下：日历卡，「今天」那格用博客的青→黄渐变
+	add(270, 280, 410, 60, [120, 60], 1, g => {
+		textLines(g, -105, -110, [110], 0)
+		for (let i = 0; i < 25; i++) {
+			const cx = -96 + (i % 5) * 48
+			const cy = -50 + Math.floor(i / 5) * 40
+			const today = i === 12
+			h('rect', { x: cx - 15, y: cy - 13, width: 30, height: 26, rx: 9, fill: today ? LINEAR : C.brand, opacity: today ? 1 : 0.1 }, g)
+		}
+	})
+	// 左下：最新文章卡
+	add(270, 140, -400, 280, [-80, 80], 1.25, g => {
+		h('rect', { x: -110, y: -40, width: 70, height: 70, rx: 18, fill: C.cream }, g)
+		textLines(g, -24, -34, [120, 100, 70], 30)
+	})
+
+	// 场景 2：生活日常的照片，一张张放在毛玻璃卡片里，慢慢横着滑过去
+	const g2 = h('g', {}, svg)
+	const row = h('g', {}, g2)
+	const rowCards = Array.from({ length: 7 }, (_, i) => {
+		const c = card(340, 250, row)
+		photo(c.g, i + 2, -154, -109, 308, 218, c.r * 0.75)
+		const x = (i - 3) * 390
+		const y = i % 2 ? 46 : -46
+		return { g: c.g, x, y, i }
+	})
 	// ================= 场景 3：黄色轨道 + 花 =================
 	const g3 = h('g', {}, svg)
 	const orbits = [0, 45, 90, 135].map(rot => {
@@ -379,6 +401,8 @@ export function createFilm(svg: SVGSVGElement, { photos, tagline, name, subline 
 	}
 
 	function render(t: number) {
+		// 背景色块慢慢飘，和首页一样
+		bubbleList.forEach(b => set(b.el, { cx: b.cx + Math.sin(t * 0.35 + b.i * 1.7) * 60, cy: b.cy + Math.cos(t * 0.3 + b.i) * 40 }))
 		show(g0, t < 0)
 		if (t < 0) {
 			;[g1, g2, g3, g4, g5].forEach(g => show(g, false))
@@ -386,43 +410,32 @@ export function createFilm(svg: SVGSVGElement, { photos, tagline, name, subline 
 			return
 		}
 		t = warp(t)
-		bg.setAttribute('fill', t < 4 ? C.paper : t < 6 ? C.gold : t < 8 ? C.ink : C.paper)
 
-		// ---------- 场景 1 ----------
-		show(g1, t < 2)
-		if (t < 2) {
-			const pop = seg(t, 0, 0.6, E.outBack)
-			const steps = [0.75, 1, 1.25].reduce((sum, h0) => sum + seg(t, h0, h0 + 0.14, E.out), 0)
-			const exit = seg(t, 1.5, 2, E.inOut)
-			const rot = -120 * (1 - seg(t, 0, 0.6, E.out)) + steps * 30 + exit * 220
-			set(fan, { transform: tf(lerp(0, -300, exit), lerp(0, -200, exit), rot, Math.max(0.0001, pop * (1 - 0.69 * exit))), opacity: 1 - seg(t, 1.85, 2) })
-			blades.forEach(({ g, mid }) => {
-				const kick = 34 * Math.max(...[0.75, 1, 1.25, 1.5].map(h0 => pulse(t, h0, 0.24)))
-				const [dx, dy] = polar(kick, mid)
-				g.setAttribute('transform', `translate(${dx} ${dy})`)
+		// ---------- 场景 1：卡片一张张浮进来，拼成首页的样子 ----------
+		show(g1, t < 2.3)
+		if (t < 2.3) {
+			const exit = seg(t, 1.75, 2.3, E.inOut)
+			cards1.forEach(c => {
+				const p = seg(t, c.at, c.at + 0.7, E.out)
+				const breathe = Math.sin((t - c.at) * 2.2) * 4 * p
+				set(c.g, {
+					transform: tf(c.x + c.from[0] * (1 - p), c.y + c.from[1] * (1 - p) + breathe - exit * 40, 0, 0.94 + 0.06 * p),
+					opacity: p * (1 - exit)
+				})
 			})
-			set(fanRing, { transform: `rotate(${-t * 40})`, opacity: seg(t, 0.3, 0.7) })
-			set(fanStar, { transform: `rotate(${t * 90}) scale(${1 + 0.4 * pulse(t, 1, 0.3)})` })
 		}
 
-		// ---------- 场景 2 ----------
-		show(g2, t >= 1.85 && t < 4)
-		if (t >= 1.85 && t < 4) {
-			const push = seg(t, 3.55, 4, E.in)
-			set(cam2, { transform: tf(0, 0, push * 8, 1 + push * 1.6) })
-			const inA = seg(t, 1.85, 2.05, E.out)
-			set(reelA, { transform: tf(-300, -200, t * 260, 0.9 + inA * 0.1), opacity: inA })
-			const inB = seg(t, 2.05, 2.45, E.outBack)
-			set(reelB, { transform: tf(60, -300, -t * 300, Math.max(0.0001, inB)) })
-			set(tape, { 'stroke-dasharray': 900, 'stroke-dashoffset': 900 * (1 - seg(t, 2.1, 2.6, E.out)), transform: 'translate(0 -170)' })
-			const slide = seg(t, 2.05, 3.95, E.inOut)
-			set(stripWrap, { transform: tf(0, 170, -14) })
-			set(strip, { transform: `translate(${lerp(1500, -1300, slide)} 0)` })
-			sparks2.forEach(s => {
-				const p = seg(t, s.t, s.t + 0.35, E.outBack) * (1 - seg(t, s.t + 0.5, s.t + 0.8))
-				set(s.el, { transform: tf(s.x, s.y, (t - s.t) * 120, Math.max(0.0001, p)) })
+		// ---------- 场景 2：照片卡片慢慢滑过 ----------
+		show(g2, t >= 1.75 && t < 4)
+		if (t >= 1.75 && t < 4) {
+			const fadeIn = seg(t, 1.75, 2.3, E.out)
+			const fadeOut = seg(t, 3.5, 4, E.inOut)
+			const slide = seg(t, 1.75, 4, E.inOut)
+			set(row, { transform: tf(lerp(520, -520, slide), 0, -4, 1 + 0.04 * fadeOut), opacity: fadeIn * (1 - fadeOut) })
+			rowCards.forEach(c => {
+				const bob = Math.sin(t * 1.6 + c.i) * 6
+				set(c.g, { transform: tf(c.x, c.y + bob, (c.i % 2 ? 2 : -2), 1) })
 			})
-			wipeGold.setAttribute('r', String(1600 * seg(t, 3.65, 4, E.in)))
 		}
 
 		// ---------- 场景 3 ----------
@@ -493,11 +506,11 @@ export function createFilm(svg: SVGSVGElement, { photos, tagline, name, subline 
 				})
 			})
 			letters.forEach(L => {
-				const p = seg(t, 8.5 + L.i * 0.03, 8.85 + L.i * 0.03, E.outBack)
+				const p = seg(t, 8.5 + L.i * 0.03, 8.85 + L.i * 0.03, E.out)
 				const c = collapse(L.i)
 				set(L.el, {
-					transform: tf(lerp(L.x, 0, c), 0, (1 - p) * -40, [Math.max(0.0001, 1 - c), Math.max(0.0001, p * (1 - c))]),
-					opacity: p > 0 ? 1 : 0
+					transform: tf(lerp(L.x, 0, c), (1 - p) * 14, 0, [Math.max(0.0001, 1 - c), Math.max(0.0001, 1 - c)]),
+					opacity: p
 				})
 			})
 			set(nameEl, { opacity: seg(t, 9, 9.3) * (1 - seg(t, 9.4, 9.6)), transform: `translate(0 ${lerp(16, 0, seg(t, 9, 9.3, E.out))})` })
