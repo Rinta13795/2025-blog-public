@@ -16,7 +16,9 @@ const NS = 'http://www.w3.org/2000/svg'
 // 改了博客配色，开场动画会跟着变。
 const theme = siteContent.theme
 export const COLORS = {
-	ink: theme.colorPrimary, // 描边、文字、按钮：博客正文的深棕
+	// 描边、文字、按钮。不用博客正文的深棕：大面积出现时和青、黄、浅蓝不搭，
+	// 改用和主色同一色相的深青，整套颜色都在冷色这一边。
+	ink: '#1d4e63',
 	brand: theme.colorBrand, // 主色：青
 	gold: theme.colorBrandSecondary, // 辅色：黄
 	soft: siteContent.backgroundColors[1] ?? theme.colorBrand, // 浅青，博客背景光斑的颜色
