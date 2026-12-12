@@ -213,30 +213,30 @@ export default function Intro() {
 			onPointerLeave={() => setPressed(false)}
 			onClick={() => start(true)}>
 			<div className='relative mb-10 h-10 w-40'>
-				<span className='absolute top-0 left-1/2 size-4 rounded-full' style={{ background: COLORS.mint, animation: 'intro-bob 1.6s ease-in-out infinite' }} />
+				<span className='absolute top-0 left-1/2 size-4 rounded-full' style={{ background: COLORS.soft, animation: 'intro-bob 1.6s ease-in-out infinite' }} />
 				<span
 					className='absolute bottom-0 left-1/2 h-4 w-28 rounded-[50%] border-2'
-					style={{ borderColor: COLORS.cobalt, animation: 'intro-ripple 1.6s ease-out infinite' }}
+					style={{ borderColor: COLORS.ink, animation: 'intro-ripple 1.6s ease-out infinite' }}
 				/>
 			</div>
-			<div className='font-averia text-6xl tracking-[0.25em] max-sm:text-5xl' style={{ color: COLORS.cobalt }}>
+			<div className='font-averia text-6xl tracking-[0.25em] max-sm:text-5xl' style={{ color: COLORS.ink }}>
 				{name.toUpperCase()}
 			</div>
-			<div className='mt-4 font-mono text-xs tracking-[0.45em]' style={{ color: COLORS.cobalt, opacity: 0.6 }}>
+			<div className='mt-4 font-mono text-xs tracking-[0.45em]' style={{ color: COLORS.ink, opacity: 0.6 }}>
 				{TAGLINE}
 			</div>
 			<button
-				className='mt-12 rounded-full px-8 py-3 text-sm text-white transition-[transform,box-shadow,filter] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-12px_#2340ff] hover:brightness-110'
+				className='mt-12 rounded-full px-8 py-3 text-sm text-white transition-[transform,box-shadow,filter] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-12px_var(--color-primary)] hover:brightness-110'
 				style={{
-					background: COLORS.cobalt,
+					background: COLORS.ink,
 					transform: pressed || starting ? 'scale(0.94)' : undefined,
-					boxShadow: pressed || starting ? '0 0 0 8px #2340ff33, 0 8px 20px -10px #2340ff' : '0 12px 30px -12px #2340ff'
+					boxShadow: pressed || starting ? `0 0 0 8px ${COLORS.ink}33, 0 8px 20px -10px ${COLORS.ink}` : `0 12px 30px -12px ${COLORS.ink}`
 				}}>
 				{starting ? '♪ 进入中…' : '▶ 点击进入 · 有声音'}
 			</button>
 			<button
 				className='mt-4 rounded-full px-3 py-1 text-xs tracking-wider transition-colors hover:bg-white/70'
-				style={{ color: COLORS.cobalt, opacity: 0.55 }}
+				style={{ color: COLORS.ink, opacity: 0.55 }}
 				onPointerDown={e => e.stopPropagation()}
 				onClick={e => {
 					e.stopPropagation()
@@ -258,7 +258,7 @@ export default function Intro() {
 			<button
 				onClick={skip}
 				className='absolute top-5 right-6 rounded-full px-3 py-1.5 text-xs tracking-wider backdrop-blur-sm'
-				style={{ color: COLORS.cobalt, background: '#ffffff99' }}>
+				style={{ color: COLORS.ink, background: '#ffffff99' }}>
 				跳过 ›
 			</button>
 
