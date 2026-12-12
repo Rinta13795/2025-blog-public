@@ -284,6 +284,21 @@ export function createFilm(svg: SVGSVGElement, { photos, tagline, name, subline 
 		const y = i % 2 ? 46 : -46
 		return { g: c.g, x, y, i }
 	})
+	// 歌里 2.25–2.8s（画面时间）有一段「滋滋滋」的高频噪声，最重的几下落在 16 分音符上。
+	// 这一段照片带不再匀速滑，而是每「滋」一下往前跳一格、停住，卡在声音上；其余时间慢慢滑。
+	const ZAP = [2.25, 2.375, 2.5, 2.625, 2.75]
+	const STEP = 95
+	function rowX(t: number) {
+		const before = lerp(520, 400, seg(t, 1.75, 2.25, E.out))
+		const steps = ZAP.reduce((sum, tk) => sum + seg(t, tk, tk + 0.06, E.out), 0)
+		const after = lerp(0, 450, seg(t, 2.8, 4, E.inOut))
+		return before - steps * STEP - after
+	}
+	// 每一下「滋」时离屏幕中心最近的那张照片
+	const zapCard = ZAP.map(tk => {
+		const x = rowX(tk + 0.06)
+		return rowCards.reduce((best, c) => (Math.abs(x + c.x) < Math.abs(x + rowCards[best].x) ? c.i : best), 0)
+	})
 	// ================= 场景 3：黄色轨道 + 花 =================
 	const g3 = h('g', {}, svg)
 	const orbits = [0, 45, 90, 135].map(rot => {
@@ -430,11 +445,16 @@ export function createFilm(svg: SVGSVGElement, { photos, tagline, name, subline 
 		if (t >= 1.75 && t < 4) {
 			const fadeIn = seg(t, 1.75, 2.3, E.out)
 			const fadeOut = seg(t, 3.5, 4, E.inOut)
-			const slide = seg(t, 1.75, 4, E.inOut)
-			set(row, { transform: tf(lerp(520, -520, slide), 0, -4, 1 + 0.04 * fadeOut), opacity: fadeIn * (1 - fadeOut) })
+			const x = rowX(t)
+			// 「滋滋」那几下：每一下轻轻错一点角度
+			const jolt = ZAP.reduce((sum, tk, k) => sum + pulse(t, tk, 0.1) * (k % 2 ? 1 : -1), 0)
+			set(row, { transform: tf(x, 0, -4 + jolt * 1.2, 1 + 0.04 * fadeOut), opacity: fadeIn * (1 - fadeOut) })
 			rowCards.forEach(c => {
 				const bob = Math.sin(t * 1.6 + c.i) * 6
-				set(c.g, { transform: tf(c.x, c.y + bob, (c.i % 2 ? 2 : -2), 1) })
+				// 每一下「滋」，正中间那张照片弹一下；3.0 的重拍所有照片一起轻轻弹
+				const pop = ZAP.reduce((m, tk, k) => (zapCard[k] === c.i ? Math.max(m, pulse(t, tk, 0.16)) : m), 0)
+				const down = 0.4 * pulse(t, 3, 0.22)
+				set(c.g, { transform: tf(c.x, c.y + bob - pop * 14, c.i % 2 ? 2 : -2, 1 + 0.05 * pop + 0.02 * down) })
 			})
 		}
 
