@@ -219,18 +219,18 @@ export default function Intro() {
 					style={{ borderColor: COLORS.ink, animation: 'intro-ripple 1.6s ease-out infinite' }}
 				/>
 			</div>
-			<div className='font-averia text-6xl tracking-[0.25em] max-sm:text-5xl' style={{ color: COLORS.ink }}>
-				{name.toUpperCase()}
-			</div>
+			{/* 名字用博客 hi 卡片里同款的 text-linear（青 → 黄渐变） */}
+			<div className='font-averia text-linear text-6xl tracking-[0.25em] max-sm:text-5xl'>{name.toUpperCase()}</div>
 			<div className='mt-4 font-mono text-xs tracking-[0.45em]' style={{ color: COLORS.ink, opacity: 0.6 }}>
 				{TAGLINE}
 			</div>
+			{/* 按钮照博客的 brand-btn：主色底 + 白描边 + 很淡的阴影 */}
 			<button
-				className='mt-12 rounded-full px-8 py-3 text-sm text-white transition-[transform,box-shadow,filter] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-12px_#2f9bbb] hover:brightness-110'
+				className='mt-12 rounded-full border-[1.5px] border-white px-8 py-3 text-sm text-white transition-[transform,box-shadow,filter] duration-150 ease-out hover:-translate-y-0.5 hover:brightness-105'
 				style={{
-					background: COLORS.ink,
+					background: COLORS.brand,
 					transform: pressed || starting ? 'scale(0.94)' : undefined,
-					boxShadow: pressed || starting ? `0 0 0 8px ${COLORS.ink}33, 0 8px 20px -10px ${COLORS.ink}` : `0 12px 30px -12px ${COLORS.ink}`
+					boxShadow: pressed || starting ? `0 0 0 8px ${COLORS.brand}33, 0 4px 12px rgba(0,0,0,0.05)` : '0 4px 12px rgba(0,0,0,0.05)'
 				}}>
 				{starting ? '♪ 进入中…' : '▶ 点击进入 · 有声音'}
 			</button>

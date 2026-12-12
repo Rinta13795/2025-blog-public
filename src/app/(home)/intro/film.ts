@@ -23,8 +23,13 @@ export const COLORS = {
 	gold: theme.colorBrandSecondary, // 辅色：黄
 	soft: siteContent.backgroundColors[1] ?? theme.colorBrand, // 浅青，博客背景光斑的颜色
 	cream: siteContent.backgroundColors[2] ?? '#ffffff', // 米白
-	paper: theme.colorBg // 底色：博客的浅蓝背景
+	paper: theme.colorBg, // 底色：博客的浅蓝背景
+	glass: 'rgba(255,255,255,0.6)', // 博客卡片的「毛玻璃白」，大面积图形都用它
+	edge: '#ffffff' // 博客卡片的白描边
 }
+// 学博客的配色规矩：大面积 = 白色毛玻璃 + 白描边；饱和的青、黄只用在小点缀上；
+// 需要一块显眼的颜色时，用博客自己的「青 → 黄」渐变（globals.css 里的 bg-linear / text-linear）。
+const LINEAR = 'url(#intro-linear)'
 const C = COLORS
 
 // 开场序章：比正片早 4 秒（两小节）。第一小节是歌的 riser，第二小节是第一次落点后的律动。
@@ -98,12 +103,36 @@ export function createFilm(svg: SVGSVGElement, { photos, tagline, name, subline 
 	const defs = h('defs', {}, svg)
 
 	const bg = h('rect', { x: -5000, y: -5000, width: 10000, height: 10000, fill: C.paper }, svg)
+	const linear = h('linearGradient', { id: 'intro-linear', x1: 0, y1: 0, x2: 1, y2: 1 }, defs)
+	h('stop', { offset: '0%', 'stop-color': C.brand }, linear)
+	h('stop', { offset: '100%', 'stop-color': C.gold }, linear)
+	// 大面积用的两条浅渐变：青、黄各自往浅处走，不互相混（青黄直接混在大块上会发绿发脏）
+	const cyanFade = h('linearGradient', { id: 'intro-cyan', x1: 0, y1: 0, x2: 1, y2: 1 }, defs)
+	h('stop', { offset: '0%', 'stop-color': C.brand }, cyanFade)
+	h('stop', { offset: '100%', 'stop-color': C.soft, 'stop-opacity': 0.5 }, cyanFade)
+	const goldFade = h('linearGradient', { id: 'intro-gold', x1: 0, y1: 0, x2: 1, y2: 1 }, defs)
+	h('stop', { offset: '0%', 'stop-color': C.gold }, goldFade)
+	h('stop', { offset: '100%', 'stop-color': C.cream, 'stop-opacity': 0.6 }, goldFade)
+	const textLinear = h('linearGradient', { id: 'intro-text-linear', x1: -420, y1: -120, x2: 420, y2: 120, gradientUnits: 'userSpaceOnUse' }, defs)
+	h('stop', { offset: '40%', 'stop-color': C.brand }, textLinear)
+	h('stop', { offset: '100%', 'stop-color': C.gold }, textLinear)
+	// 和博客首页一样：底部飘着几团高斯模糊的色块（黄 / 浅青 / 米白）
+	const blur = h('filter', { id: 'intro-bubble-blur', x: '-50%', y: '-50%', width: '200%', height: '200%' }, defs)
+	h('feGaussianBlur', { stdDeviation: 90 }, blur)
+	const bubbles = h('g', { filter: 'url(#intro-bubble-blur)' }, svg)
+	const bubbleColors = siteContent.backgroundColors.length ? siteContent.backgroundColors : [C.gold, C.soft, C.cream]
+	;[
+		[-760, 560, 420],
+		[-120, 700, 380],
+		[620, 560, 440],
+		[980, -520, 300]
+	].forEach(([cx, cy, r], i) => h('circle', { cx, cy, r, fill: bubbleColors[i % bubbleColors.length] }, bubbles))
 
 	// ================= 序章：点 → 涟漪 → RINTA =================
 	const g0 = h('g', {}, svg)
 	const riserRipples = [-3.4, -3.05, -2.75, -2.55, -2.42].map(start => ({
 		start,
-		el: h('circle', { r: 0, fill: 'none', stroke: C.ink, 'stroke-width': 3 }, g0)
+		el: h('circle', { r: 0, fill: 'none', stroke: C.brand, 'stroke-width': 3 }, g0)
 	}))
 	const preDot = h('circle', { r: 0, fill: C.soft }, g0)
 	const burst = h('circle', { r: 0, fill: 'none', stroke: C.soft, 'stroke-width': 8 }, g0)
@@ -117,17 +146,17 @@ export function createFilm(svg: SVGSVGElement, { photos, tagline, name, subline 
 				'dominant-baseline': 'central',
 				'font-size': 210,
 				'font-family': "'Averia Gruesa Libre','PingFang SC',sans-serif",
-				fill: C.ink
+				fill: 'url(#intro-text-linear)'
 			},
 			wordmark
 		)
 		el.textContent = ch
 		return { el, x: (i - (all.length - 1) / 2) * 165 }
 	})
-	const wordLine = h('line', { x1: -230, y1: 150, x2: 230, y2: 150, stroke: C.ink, 'stroke-width': 4, 'stroke-linecap': 'round' }, wordmark)
+	const wordLine = h('line', { x1: -230, y1: 150, x2: 230, y2: 150, stroke: C.brand, 'stroke-width': 4, 'stroke-linecap': 'round' }, wordmark)
 	const wordDot = h('circle', { cy: 150, r: 9, fill: C.soft }, wordmark)
 	const preSparks = Array.from({ length: 10 }, (_, i) => ({
-		el: h('path', { d: sparkle(14 + (i % 3) * 8), fill: [C.gold, C.soft, C.brand][i % 3], stroke: C.ink, 'stroke-width': 2 }, g0),
+		el: h('path', { d: sparkle(14 + (i % 3) * 8), fill: [C.gold, C.soft, C.brand][i % 3], stroke: C.edge, 'stroke-width': 2 }, g0),
 		a: i * 36 + 12,
 		dist: 330 + (i % 4) * 90
 	}))
@@ -171,16 +200,16 @@ export function createFilm(svg: SVGSVGElement, { photos, tagline, name, subline 
 	// ================= 场景 1：光圈扇叶 =================
 	const g1 = h('g', {}, svg)
 	const fan = h('g', {}, g1)
-	const fanColors = [C.brand, C.soft, C.gold, C.cream, C.brand, C.gold]
+	const fanColors = [C.glass, 'url(#intro-cyan)', C.glass, C.glass, 'url(#intro-gold)', C.glass]
 	const blades = fanColors.map((fill, i) => {
 		const g = h('g', {}, fan)
-		h('path', { d: sector(70, 540, i * 60 + 8, i * 60 + 52), fill }, g)
-		h('path', { d: sector(560, 600, i * 60 + 14, i * 60 + 46), fill: C.ink, opacity: 0.9 }, g)
+		h('path', { d: sector(70, 540, i * 60 + 8, i * 60 + 52), fill, stroke: C.edge, 'stroke-width': 3 }, g)
+		h('path', { d: sector(560, 600, i * 60 + 14, i * 60 + 46), fill: C.brand, opacity: 0.55 }, g)
 		return { g, mid: i * 60 + 30 }
 	})
-	const fanRing = h('circle', { r: 660, fill: 'none', stroke: C.ink, 'stroke-width': 2, 'stroke-dasharray': '4 16' }, fan)
+	const fanRing = h('circle', { r: 660, fill: 'none', stroke: C.edge, 'stroke-width': 2, 'stroke-dasharray': '4 16' }, fan)
 	h('circle', { r: 70, fill: C.cream }, fan)
-	h('circle', { r: 70, fill: 'none', stroke: C.ink, 'stroke-width': 6 }, fan)
+	h('circle', { r: 70, fill: 'none', stroke: C.brand, 'stroke-width': 6 }, fan)
 	const fanStar = h('path', { d: sparkle(38), fill: C.soft }, fan)
 
 	// ================= 场景 2：胶片盘 + 胶片带 =================
@@ -188,28 +217,28 @@ export function createFilm(svg: SVGSVGElement, { photos, tagline, name, subline 
 	const cam2 = h('g', {}, g2)
 	const reel = (r: number, fill: string, parent: Element) => {
 		const g = h('g', {}, parent)
-		h('circle', { r, fill, stroke: C.ink, 'stroke-width': r * 0.05 }, g)
-		h('circle', { r: r * 0.86, fill: 'none', stroke: C.cream, 'stroke-width': 2, 'stroke-dasharray': '3 10' }, g)
+		h('circle', { r, fill, stroke: C.edge, 'stroke-width': r * 0.05 }, g)
+		h('circle', { r: r * 0.86, fill: 'none', stroke: C.brand, 'stroke-width': 2, 'stroke-dasharray': '3 10' }, g)
 		for (let i = 0; i < 6; i++) {
 			const [x, y] = polar(r * 0.56, i * 60)
-			h('circle', { cx: x, cy: y, r: r * 0.22, fill: C.cream, stroke: C.ink, 'stroke-width': 3 }, g)
+			h('circle', { cx: x, cy: y, r: r * 0.22, fill: C.paper, stroke: C.edge, 'stroke-width': 3 }, g)
 		}
-		h('circle', { r: r * 0.16, fill: C.gold, stroke: C.ink, 'stroke-width': 4 }, g)
-		h('path', { d: sparkle(r * 0.1), fill: C.ink }, g)
+		h('circle', { r: r * 0.16, fill: LINEAR, stroke: C.edge, 'stroke-width': 4 }, g)
+		h('path', { d: sparkle(r * 0.1), fill: C.edge }, g)
 		return g
 	}
-	const reelA = reel(170, C.brand, cam2)
-	const reelB = reel(105, C.gold, cam2)
-	const tape = h('path', { d: 'M-300 0 C -120 160, 40 40, 60 200', fill: 'none', stroke: C.ink, 'stroke-width': 8, 'stroke-linecap': 'round' }, cam2)
+	const reelA = reel(170, C.glass, cam2)
+	const reelB = reel(105, C.glass, cam2)
+	const tape = h('path', { d: 'M-300 0 C -120 160, 40 40, 60 200', fill: 'none', stroke: C.brand, 'stroke-width': 6, 'stroke-linecap': 'round' }, cam2)
 
 	const holes = h('pattern', { id: 'intro-holes', width: 44, height: 232, patternUnits: 'userSpaceOnUse', x: 0, y: -116 }, defs)
-	h('rect', { x: 12, y: 10, width: 20, height: 14, rx: 3, fill: C.cream }, holes)
-	h('rect', { x: 12, y: 208, width: 20, height: 14, rx: 3, fill: C.cream }, holes)
+	h('rect', { x: 12, y: 10, width: 20, height: 14, rx: 3, fill: C.paper }, holes)
+	h('rect', { x: 12, y: 208, width: 20, height: 14, rx: 3, fill: C.paper }, holes)
 	const stripWrap = h('g', {}, cam2)
 	const strip = h('g', {}, stripWrap)
 	const frameCount = 9
 	const stripLen = frameCount * 300 + 300
-	h('rect', { x: -stripLen / 2, y: -116, width: stripLen, height: 232, fill: C.ink }, strip)
+	h('rect', { x: -stripLen / 2, y: -116, width: stripLen, height: 232, fill: C.glass, stroke: C.edge, 'stroke-width': 3 }, strip)
 	h('rect', { x: -stripLen / 2, y: -116, width: stripLen, height: 232, fill: 'url(#intro-holes)' }, strip)
 	const pics = photos.length ? photos : []
 	for (let i = 0; i < frameCount; i++) {
@@ -222,13 +251,13 @@ export function createFilm(svg: SVGSVGElement, { photos, tagline, name, subline 
 		if (pics.length) {
 			h('image', { href: pics[i % pics.length], x, y: -78, width: 260, height: 156, preserveAspectRatio: 'xMidYMid slice', 'clip-path': `url(#${id})` }, strip)
 		} else {
-			h('path', { d: sparkle(30), fill: C.ink, transform: `translate(${x + 130} 0)` }, strip)
+			h('path', { d: sparkle(30), fill: C.brand, transform: `translate(${x + 130} 0)` }, strip)
 		}
-		h('rect', { x, y: -78, width: 260, height: 156, rx: 10, fill: 'none', stroke: C.cream, 'stroke-width': 5 }, strip)
+		h('rect', { x, y: -78, width: 260, height: 156, rx: 10, fill: 'none', stroke: C.edge, 'stroke-width': 5 }, strip)
 	}
 	const r2 = rng(7)
 	const sparks2 = Array.from({ length: 8 }, (_, i) => {
-		const el = h('path', { d: sparkle(20 + r2() * 26), fill: i % 2 ? C.soft : C.gold, stroke: C.ink, 'stroke-width': 2 }, cam2)
+		const el = h('path', { d: sparkle(20 + r2() * 26), fill: i % 2 ? C.soft : C.gold, stroke: C.edge, 'stroke-width': 2 }, cam2)
 		return { el, x: lerp(-460, 460, r2()), y: lerp(-380, 380, r2()), t: 2 + [0.75, 1, 1.25, 1.5][i % 4] + (i > 3 ? 0.02 : 0) }
 	})
 	const wipeGold = h('circle', { r: 0, fill: C.gold }, g2)
