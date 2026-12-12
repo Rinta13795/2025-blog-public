@@ -16,9 +16,9 @@ const NS = 'http://www.w3.org/2000/svg'
 // 改了博客配色，开场动画会跟着变。
 const theme = siteContent.theme
 export const COLORS = {
-	// 描边、文字、按钮。不用博客正文的深棕：大面积出现时和青、黄、浅蓝不搭，
-	// 改用和主色同一色相的深青，整套颜色都在冷色这一边。
-	ink: '#1d4e63',
+	// 描边、文字、按钮。不用博客正文的深棕（大面积出现时太重），
+	// 用比主色稍深一点的湖蓝，整体保持清新。
+	ink: '#2f9bbb',
 	brand: theme.colorBrand, // 主色：青
 	gold: theme.colorBrandSecondary, // 辅色：黄
 	soft: siteContent.backgroundColors[1] ?? theme.colorBrand, // 浅青，博客背景光斑的颜色
@@ -171,7 +171,7 @@ export function createFilm(svg: SVGSVGElement, { photos, tagline, name, subline 
 	// ================= 场景 1：光圈扇叶 =================
 	const g1 = h('g', {}, svg)
 	const fan = h('g', {}, g1)
-	const fanColors = [C.brand, C.soft, C.gold, C.ink, C.brand, C.gold]
+	const fanColors = [C.brand, C.soft, C.gold, C.cream, C.brand, C.gold]
 	const blades = fanColors.map((fill, i) => {
 		const g = h('g', {}, fan)
 		h('path', { d: sector(70, 540, i * 60 + 8, i * 60 + 52), fill }, g)

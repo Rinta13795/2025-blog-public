@@ -226,7 +226,7 @@ export default function Intro() {
 				{TAGLINE}
 			</div>
 			<button
-				className='mt-12 rounded-full px-8 py-3 text-sm text-white transition-[transform,box-shadow,filter] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-12px_#1d4e63] hover:brightness-110'
+				className='mt-12 rounded-full px-8 py-3 text-sm text-white transition-[transform,box-shadow,filter] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-12px_#2f9bbb] hover:brightness-110'
 				style={{
 					background: COLORS.ink,
 					transform: pressed || starting ? 'scale(0.94)' : undefined,
