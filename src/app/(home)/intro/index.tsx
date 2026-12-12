@@ -9,7 +9,8 @@ import { createFilm, END, LEAD as FILM_LEAD, COLORS } from './film'
 import { playScore, type Score } from './score'
 import { TRACK, LEAD_FILM_SECONDS, loadTrack, playTrack, timeStretch } from './track'
 
-const SEEN_KEY = 'rinta-intro-v1'
+// 记在 sessionStorage：同一个标签页里只播一次（刷新、站内来回点都不重播），关掉标签页再来会重新播
+const SEEN_KEY = 'rinta-intro-v2'
 const TAGLINE = 'LITTLE THINGS ANCHOR ME'
 const SUBLINE = '小事，是我的锚点'
 
@@ -39,7 +40,7 @@ export default function Intro() {
 		const query = params.get('intro')
 		let seen = false
 		try {
-			seen = localStorage.getItem(SEEN_KEY) === '1'
+			seen = sessionStorage.getItem(SEEN_KEY) === '1'
 		} catch {}
 		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 		if (query === '1' || (query !== '0' && !seen && !reduced)) {
@@ -68,7 +69,7 @@ export default function Intro() {
 
 	const finish = useCallback(() => {
 		try {
-			localStorage.setItem(SEEN_KEY, '1')
+			sessionStorage.setItem(SEEN_KEY, '1')
 		} catch {}
 		setHomeVisible(true)
 		setStage('off')
