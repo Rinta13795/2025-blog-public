@@ -45,6 +45,11 @@ const nextConfig: NextConfig = {
 				source: '/en',
 				destination: '/',
 				permanent: true
+			},
+			{
+				source: '/bloggers',
+				destination: '/friends',
+				permanent: true
 			}
 		]
 	}
