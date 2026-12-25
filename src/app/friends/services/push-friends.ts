@@ -3,6 +3,7 @@ import {
 	createCommit,
 	createTree,
 	getRef,
+	GH_API,
 	listRepoFilesRecursive,
 	readTextFileFromRepo,
 	toBase64Utf8,
@@ -13,7 +14,7 @@ import { fileToBase64NoPrefix, hashFileSHA256 } from '@/lib/file-utils'
 import { getAuthToken } from '@/lib/auth'
 import { GITHUB_CONFIG } from '@/consts'
 import { toast } from 'sonner'
-import type { FriendItem, PendingFriendAvatar } from '../types'
+import type { FriendItem, IssueResolution, PendingFriendAvatar } from '../types'
 import { LOCAL_FRIEND_AVATAR_RE, validateAvatarFile } from '../utils'
 
 const LIST_PATH = 'src/app/friends/list.json'
@@ -22,6 +23,12 @@ const AVATAR_DIR = 'public/images/friends'
 export type PushFriendsParams = {
 	friends: FriendItem[]
 	pendingAvatars: Map<string, PendingFriendAvatar>
+	resolvedIssues?: IssueResolution[]
+}
+
+export type PushFriendsResult = {
+	friends: FriendItem[]
+	failedIssueCount: number
 }
 
 function collectLocalAvatars(items: FriendItem[]): Set<string> {
@@ -35,7 +42,40 @@ function collectLocalAvatars(items: FriendItem[]): Set<string> {
 	return result
 }
 
-export async function pushFriends({ friends, pendingAvatars }: PushFriendsParams): Promise<FriendItem[]> {
+async function closeIssueBestEffort(token: string, resolution: IssueResolution): Promise<boolean> {
+	const headers = {
+		Authorization: `Bearer ${token}`,
+		Accept: 'application/vnd.github+json',
+		'X-GitHub-Api-Version': '2022-11-28',
+		'Content-Type': 'application/json'
+	}
+	const issueBase = `${GH_API}/repos/${GITHUB_CONFIG.OWNER}/${GITHUB_CONFIG.REPO}/issues/${resolution.issueNumber}`
+
+	try {
+		if (resolution.action === 'approved') {
+			await fetch(`${issueBase}/comments`, {
+				method: 'POST',
+				headers,
+				body: JSON.stringify({ body: '已收录至 rinta.me/friends' })
+			})
+		}
+
+		const res = await fetch(issueBase, {
+			method: 'PATCH',
+			headers,
+			body: JSON.stringify({
+				state: 'closed',
+				state_reason: resolution.action === 'approved' ? 'completed' : 'not_planned'
+			})
+		})
+		return res.ok
+	} catch (error) {
+		console.error(`Failed to close issue #${resolution.issueNumber}:`, error)
+		return false
+	}
+}
+
+export async function pushFriends({ friends, pendingAvatars, resolvedIssues = [] }: PushFriendsParams): Promise<PushFriendsResult> {
 	const token = await getAuthToken()
 
 	toast.info('正在获取分支信息...')
@@ -132,6 +172,26 @@ export async function pushFriends({ friends, pendingAvatars }: PushFriendsParams
 	const commitData = await createCommit(token, GITHUB_CONFIG.OWNER, GITHUB_CONFIG.REPO, '更新友情链接', treeData.sha, [latestCommitSha])
 	await updateRef(token, GITHUB_CONFIG.OWNER, GITHUB_CONFIG.REPO, `heads/${GITHUB_CONFIG.BRANCH}`, commitData.sha)
 
+	let failedIssueCount = 0
+	if (resolvedIssues.length > 0) {
+		toast.info('正在同步关闭已处理的申请...')
+		const uniqueResolutions = new Map<number, IssueResolution>()
+		for (const item of resolvedIssues) {
+			uniqueResolutions.set(item.issueNumber, item)
+		}
+		for (const resolution of uniqueResolutions.values()) {
+			const closed = await closeIssueBestEffort(token, resolution)
+			if (!closed) failedIssueCount++
+		}
+	}
+
 	toast.success('发布成功！部署完成后线上就能看到')
-	return updatedFriends
+	if (failedIssueCount > 0) {
+		toast.warning(`有 ${failedIssueCount} 条申请未能自动关闭（可能是 GitHub App 未开启 Issues 写权限），可稍后去 GitHub 手动关闭`)
+	}
+
+	return {
+		friends: updatedFriends,
+		failedIssueCount
+	}
 }

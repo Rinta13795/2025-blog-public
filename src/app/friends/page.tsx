@@ -2,21 +2,27 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
+import dayjs from 'dayjs'
 import { toast } from 'sonner'
-import { ChevronDown, Plus, Search, X } from 'lucide-react'
+import { Check, ChevronDown, ExternalLink, Inbox, Loader2, Plus, Search, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/hooks/use-auth'
 import { useConfigStore } from '@/app/(home)/stores/config-store'
 import initialList from './list.json'
-import { FRIEND_GROUPS, type FriendGroupKey, type FriendItem, type PendingFriendAvatar } from './types'
+import { FRIEND_GROUPS, type FriendApplication, type FriendGroupKey, type FriendItem, type IssueResolution, type PendingFriendAvatar } from './types'
+import { extractDisplayHost, generateFriendId, toSafeHttpUrl } from './utils'
+import { FriendAvatar } from './components/friend-avatar'
 import { FriendCard } from './components/friend-card'
 import FriendDialog from './components/friend-dialog'
+import ApplyDialog from './components/apply-dialog'
 import { SiteInfoPanel } from './components/site-info-panel'
 import { pushFriends } from './services/push-friends'
 
 type GroupFilter = 'all' | FriendGroupKey
 
 const ease = [0.22, 1, 0.36, 1] as const
+
+const GROUP_LABEL_MAP = new Map<FriendGroupKey, string>(FRIEND_GROUPS.map(g => [g.key, g.label]))
 
 function matchesFriendQuery(item: FriendItem, normalizedQuery: string): boolean {
 	if (!normalizedQuery) return true
@@ -49,6 +55,23 @@ function mergeSavedAvatarUrls(
 	return nextLocal
 }
 
+type FetchApplicationsResult = { ok: true; applications: FriendApplication[] } | { ok: false; error: string }
+
+async function fetchPendingApplications(signal: AbortSignal): Promise<FetchApplicationsResult> {
+	try {
+		const res = await fetch('/api/friends/applications', { cache: 'no-store', signal })
+		const data = (await res.json().catch(() => ({}))) as { applications?: FriendApplication[]; error?: string }
+		if (!res.ok) {
+			return { ok: false, error: data.error || '加载待审核申请失败' }
+		}
+		return { ok: true, applications: Array.isArray(data.applications) ? data.applications : [] }
+	} catch (error) {
+		if (signal.aborted) return { ok: true, applications: [] }
+		console.error('Failed to fetch friend applications:', error)
+		return { ok: false, error: '加载待审核申请失败，请稍后重试' }
+	}
+}
+
 export default function FriendsPage() {
 	const [friends, setFriends] = useState<FriendItem[]>(() => initialList as FriendItem[])
 	const [originalFriends, setOriginalFriends] = useState<FriendItem[]>(() => initialList as FriendItem[])
@@ -60,6 +83,11 @@ export default function FriendsPage() {
 	const [isEditMode, setIsEditMode] = useState(false)
 	const [isSaving, setIsSaving] = useState(false)
 	const [dialog, setDialog] = useState<{ friend?: FriendItem } | null>(null)
+	const [showApplyDialog, setShowApplyDialog] = useState(false)
+	const [applications, setApplications] = useState<FriendApplication[]>([])
+	const [loadingApplications, setLoadingApplications] = useState(false)
+	const [applicationsError, setApplicationsError] = useState<string | null>(null)
+	const [resolvedIssues, setResolvedIssues] = useState<IssueResolution[]>([])
 	const keyInputRef = useRef<HTMLInputElement>(null)
 
 	const pendingRef = useRef(pendingAvatars)
@@ -86,12 +114,42 @@ export default function FriendsPage() {
 		}
 	}, [])
 
+	useEffect(() => {
+		if (!isEditMode) return
+		const controller = new AbortController()
+		let active = true
+
+		const load = async () => {
+			setLoadingApplications(true)
+			setApplicationsError(null)
+			const result = await fetchPendingApplications(controller.signal)
+			if (!active || controller.signal.aborted) return
+			if (result.ok) {
+				setApplications(result.applications)
+			} else {
+				setApplicationsError(result.error)
+			}
+			setLoadingApplications(false)
+		}
+
+		void load()
+		return () => {
+			active = false
+			controller.abort()
+		}
+	}, [isEditMode])
+
 	const displayedFriends = useMemo(() => {
 		return friends.map(item => {
 			const localPreview = item.avatar ? localAvatarUrls[item.avatar] : undefined
 			return localPreview ? { ...item, avatar: localPreview } : item
 		})
 	}, [friends, localAvatarUrls])
+
+	const visibleApplications = useMemo(() => {
+		const resolvedSet = new Set(resolvedIssues.map(item => item.issueNumber))
+		return applications.filter(app => !resolvedSet.has(app.issueNumber))
+	}, [applications, resolvedIssues])
 
 	const normalizedSearch = searchTerm.trim().toLowerCase()
 	const showSearch = friends.length >= 6
@@ -161,6 +219,26 @@ export default function FriendsPage() {
 		setDialog(null)
 	}
 
+	const handleApproveApplication = (app: FriendApplication) => {
+		const newFriend: FriendItem = {
+			id: generateFriendId(),
+			name: app.name,
+			url: app.url,
+			description: app.description,
+			group: app.group,
+			status: 'active',
+			addedAt: dayjs().format('YYYY-MM-DD'),
+			...(app.avatar ? { avatar: app.avatar } : {})
+		}
+		setFriends(prev => [...prev, newFriend])
+		setResolvedIssues(prev => [...prev.filter(item => item.issueNumber !== app.issueNumber), { issueNumber: app.issueNumber, action: 'approved' }])
+		toast.success(`已采纳「${app.name}」，点击保存后正式发布`)
+	}
+
+	const handleIgnoreApplication = (app: FriendApplication) => {
+		setResolvedIssues(prev => [...prev.filter(item => item.issueNumber !== app.issueNumber), { issueNumber: app.issueNumber, action: 'ignored' }])
+	}
+
 	const handleDelete = (friend: FriendItem) => {
 		if (!confirm(`确定要删除友链「${friend.name}」吗？`)) return
 		dropPendingAvatar(friend.id)
@@ -170,12 +248,15 @@ export default function FriendsPage() {
 	const handleSave = async () => {
 		setIsSaving(true)
 		try {
-			const saved = await pushFriends({ friends, pendingAvatars })
+			const { friends: saved } = await pushFriends({ friends, pendingAvatars, resolvedIssues })
 			const nextLocal = mergeSavedAvatarUrls(saved, pendingAvatars, localAvatarUrls)
+			const closedNumbers = new Set(resolvedIssues.map(item => item.issueNumber))
 			setLocalAvatarUrls(nextLocal)
 			setPendingAvatars(new Map())
 			setFriends(saved)
 			setOriginalFriends(saved)
+			setApplications(prev => prev.filter(app => !closedNumbers.has(app.issueNumber)))
+			setResolvedIssues([])
 			setIsEditMode(false)
 		} catch (error: unknown) {
 			console.error('Failed to save friends:', error)
@@ -199,6 +280,7 @@ export default function FriendsPage() {
 		pendingAvatars.forEach(item => URL.revokeObjectURL(item.previewUrl))
 		setPendingAvatars(new Map())
 		setFriends(originalFriends)
+		setResolvedIssues([])
 		setIsEditMode(false)
 	}
 
@@ -217,6 +299,8 @@ export default function FriendsPage() {
 	const filterTabs: { key: GroupFilter; label: string }[] = [{ key: 'all', label: '全部' }, ...FRIEND_GROUPS.map(g => ({ key: g.key, label: g.label }))]
 
 	const hasAnyVisible = visibleGroups.length > 0 || unreachableFriends.length > 0
+	const pendingChangeCount = pendingAvatars.size + resolvedIssues.length
+	const showApplicationsPanel = isEditMode && (loadingApplications || Boolean(applicationsError) || visibleApplications.length > 0)
 
 	return (
 		<div className='mx-auto w-full max-w-[1200px] px-6 pt-32 pb-28 max-sm:px-4 max-sm:pt-28'>
@@ -297,13 +381,82 @@ export default function FriendsPage() {
 				</motion.div>
 			)}
 
+			{showApplicationsPanel && (
+				<section className='card relative mt-10 rounded-[28px] p-5'>
+					<div className='flex items-center justify-between gap-3'>
+						<div className='flex items-center gap-2'>
+							<Inbox className='text-brand size-4 shrink-0' />
+							<h2 className='text-primary text-base font-bold'>
+								待审核申请{!loadingApplications && visibleApplications.length > 0 ? `（${visibleApplications.length}）` : ''}
+							</h2>
+						</div>
+						{loadingApplications && (
+							<span className='text-secondary inline-flex items-center gap-1.5 text-xs'>
+								<Loader2 className='size-3.5 animate-spin' />
+								读取中...
+							</span>
+						)}
+					</div>
+
+					{applicationsError && <p className='text-secondary mt-3 text-xs'>{applicationsError}</p>}
+
+					{visibleApplications.length > 0 && (
+						<div className='mt-4 space-y-3'>
+							{visibleApplications.map(app => {
+								const safeUrl = toSafeHttpUrl(app.url)
+								return (
+									<div
+										key={app.issueNumber}
+										className='bg-article/65 flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-4 max-sm:flex-col max-sm:items-stretch'>
+										<div className='flex min-w-0 flex-1 items-start gap-3'>
+											<FriendAvatar src={app.avatar} name={app.name} size={44} className='h-11 w-11 shrink-0' />
+											<div className='min-w-0 flex-1'>
+												<div className='flex flex-wrap items-center gap-2'>
+													<span className='text-primary truncate text-sm font-bold'>{app.name}</span>
+													<span className='bg-brand/10 text-primary rounded-full px-2 py-0.5 text-[11px]'>{GROUP_LABEL_MAP.get(app.group) ?? app.group}</span>
+													<span className='text-secondary text-[11px]'>#{app.issueNumber}</span>
+												</div>
+												{safeUrl && (
+													<a
+														href={safeUrl}
+														target='_blank'
+														rel='noopener noreferrer'
+														className='text-secondary hover:text-brand mt-0.5 inline-flex max-w-full items-center gap-1 truncate text-xs transition-colors'>
+														<span className='truncate'>{extractDisplayHost(safeUrl)}</span>
+														<ExternalLink className='size-3 shrink-0' />
+													</a>
+												)}
+												<p className='text-secondary mt-1.5 line-clamp-2 text-xs leading-relaxed'>{app.description}</p>
+											</div>
+										</div>
+
+										<div className='flex shrink-0 items-center gap-2 max-sm:justify-end'>
+											<button
+												type='button'
+												onClick={() => handleIgnoreApplication(app)}
+												className='bg-secondary/10 hover:bg-secondary/20 text-secondary hover:text-primary rounded-xl border px-3.5 py-1.5 text-xs transition-colors'>
+												忽略
+											</button>
+											<button type='button' onClick={() => handleApproveApplication(app)} className='brand-btn px-3.5 py-1.5 text-xs'>
+												<Check className='size-3.5' />
+												采纳
+											</button>
+										</div>
+									</div>
+								)
+							})}
+						</div>
+					)}
+				</section>
+			)}
+
 			{isEditMode && (
 				<motion.button
 					type='button'
 					initial={{ opacity: 0, y: 12 }}
 					animate={{ opacity: 1, y: 0 }}
 					onClick={() => setDialog({})}
-					className='bg-card hover:bg-article text-secondary hover:text-primary mt-10 flex w-full items-center justify-center gap-2 rounded-[28px] border-2 border-dashed py-6 text-sm backdrop-blur-sm transition-colors'>
+					className='bg-card hover:bg-article text-secondary hover:text-primary mt-8 flex w-full items-center justify-center gap-2 rounded-[28px] border-2 border-dashed py-6 text-sm backdrop-blur-sm transition-colors'>
 					<Plus className='size-4' />
 					添加一位新友链
 				</motion.button>
@@ -339,7 +492,7 @@ export default function FriendsPage() {
 						<>
 							<p className='text-primary text-base font-medium'>这里还在等待第一位串门的朋友</p>
 							<p className='text-secondary mx-auto mt-2 max-w-md text-sm leading-relaxed'>
-								欢迎在下方查看本站信息并提交友链申请；博主也可以点击右上角「编辑」随时收录新朋友。
+								欢迎在下方直接点击「申请友链」提交你的小站；博主也可以点击右上角「编辑」审核申请或手动收录。
 							</p>
 							{isEditMode && (
 								<button type='button' onClick={() => setDialog({})} className='brand-btn mx-auto mt-5'>
@@ -391,7 +544,9 @@ export default function FriendsPage() {
 				</section>
 			)}
 
-			<SiteInfoPanel />
+			<SiteInfoPanel onApply={() => setShowApplyDialog(true)} />
+
+			{showApplyDialog && <ApplyDialog onClose={() => setShowApplyDialog(false)} />}
 
 			{dialog && (
 				<FriendDialog
@@ -430,7 +585,7 @@ export default function FriendsPage() {
 							onClick={() => (isAuth ? handleSave() : keyInputRef.current?.click())}
 							disabled={isSaving}
 							className='brand-btn px-6'>
-							{isSaving ? '保存中...' : isAuth ? `保存${pendingAvatars.size ? `（${pendingAvatars.size}）` : ''}` : '导入密钥'}
+							{isSaving ? '保存中...' : isAuth ? `保存${pendingChangeCount ? `（${pendingChangeCount}）` : ''}` : '导入密钥'}
 						</motion.button>
 					</>
 				) : (

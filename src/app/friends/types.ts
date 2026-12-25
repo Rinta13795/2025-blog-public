@@ -27,6 +27,22 @@ export interface PendingFriendAvatar {
 
 export type AvatarSelection = { type: 'file'; file: File; previewUrl: string; hash?: string } | { type: 'url'; url: string } | { type: 'clear' }
 
+export interface FriendApplication {
+	issueNumber: number
+	issueUrl: string
+	createdAt: string
+	name: string
+	url: string
+	avatar?: string
+	description: string
+	group: FriendGroupKey
+}
+
+export interface IssueResolution {
+	issueNumber: number
+	action: 'approved' | 'ignored'
+}
+
 export const FRIEND_GROUPS: FriendGroupMeta[] = [
 	{ key: 'friends', label: '挚友', description: '现实或线上常联系的朋友' },
 	{ key: 'tech', label: '技术同行', description: '一起写代码、折腾技术的独立博客' },
