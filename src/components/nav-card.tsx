@@ -60,8 +60,8 @@ const list = [
 	{
 		icon: WebsiteOutlineSVG,
 		iconActive: WebsiteFilledSVG,
-		label: '优秀博客',
-		href: '/bloggers'
+		label: '友情链接',
+		href: '/friends'
 	}
 ]
 

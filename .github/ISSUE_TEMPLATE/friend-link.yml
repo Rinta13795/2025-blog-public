@@ -1,0 +1,82 @@
+name: 申请友情链接
+description: 与 rinta.me 交换友情链接，或提交已有友链的信息更新
+title: '[友链申请] '
+labels: ['friend-link']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎交换友情链接！提交前请先确认已在贵站添加本站信息：
+        - **名称**：Rinta
+        - **地址**：`https://rinta.me`
+        - **头像**：`https://rinta.me/images/avatar.png`
+        - **简介**：Rinta 的个人博客，记录开发、学习和生活里喜欢的小事。
+        - **RSS**：`https://rinta.me/rss.xml`
+
+  - type: input
+    id: name
+    attributes:
+      label: 站点名称
+      description: 展示在友链卡片上的标题
+      placeholder: 例如：Rinta 的小站
+    validations:
+      required: true
+
+  - type: input
+    id: url
+    attributes:
+      label: 站点地址
+      description: 请填写完整链接，需以 https:// 或 http:// 开头
+      placeholder: https://example.com
+    validations:
+      required: true
+
+  - type: input
+    id: avatar
+    attributes:
+      label: 头像链接（可选）
+      description: 建议使用可长期直链访问的 PNG / JPG / WebP 图片；留空将显示站点首字头像
+      placeholder: https://example.com/avatar.png
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 一句话简介
+      description: 建议 40 字以内，介绍站点主题或自己
+      placeholder: 记录开发、阅读与生活日常的个人博客
+    validations:
+      required: true
+
+  - type: input
+    id: rss
+    attributes:
+      label: RSS / Atom 地址（可选）
+      description: 如果站点提供订阅源，欢迎附上（以 https:// 或 http:// 开头）
+      placeholder: https://example.com/rss.xml
+    validations:
+      required: false
+
+  - type: dropdown
+    id: group
+    attributes:
+      label: 期望分组
+      description: 选择最贴近贵站风格的分类
+      options:
+        - 技术同行 (tech)
+        - 生活与设计 (creative)
+        - 挚友 (friends)
+        - 常逛站点 (recommended)
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 交换确认
+      options:
+        - label: 我已先在贵站添加了 rinta.me 的友情链接
+          required: true
+        - label: 站点可正常访问，且以原创内容或个人记录为主
+          required: true
