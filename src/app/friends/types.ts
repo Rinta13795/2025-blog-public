@@ -41,6 +41,7 @@ export interface FriendApplication {
 export interface IssueResolution {
 	issueNumber: number
 	action: 'approved' | 'ignored'
+	friendId?: string
 }
 
 export const FRIEND_GROUPS: FriendGroupMeta[] = [

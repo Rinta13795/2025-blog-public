@@ -174,14 +174,18 @@ export async function pushFriends({ friends, pendingAvatars, resolvedIssues = []
 
 	let failedIssueCount = 0
 	if (resolvedIssues.length > 0) {
-		toast.info('正在同步关闭已处理的申请...')
-		const uniqueResolutions = new Map<number, IssueResolution>()
+		const savedIds = new Set(updatedFriends.map(item => item.id))
+		const validResolutions = new Map<number, IssueResolution>()
 		for (const item of resolvedIssues) {
-			uniqueResolutions.set(item.issueNumber, item)
+			if (item.action === 'approved' && item.friendId && !savedIds.has(item.friendId)) continue
+			validResolutions.set(item.issueNumber, item)
 		}
-		for (const resolution of uniqueResolutions.values()) {
-			const closed = await closeIssueBestEffort(token, resolution)
-			if (!closed) failedIssueCount++
+		if (validResolutions.size > 0) {
+			toast.info('正在同步关闭已处理的申请...')
+			for (const resolution of validResolutions.values()) {
+				const closed = await closeIssueBestEffort(token, resolution)
+				if (!closed) failedIssueCount++
+			}
 		}
 	}
 

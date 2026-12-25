@@ -75,11 +75,11 @@ test('validateFriendApplyInput rejects missing fields, oversized text, bad URLs 
 	assert.equal(validateFriendApplyInput({ name: 'ok', url: 'https://a.com', description: 'hi', group: 'invalid' }).ok, false)
 })
 
-test('formatApplyIssueBody escapes markdown injection and round-trips safely through parser', () => {
+test('formatApplyIssueBody escapes markdown injection, neutralizes @mentions and round-trips safely', () => {
 	const payload = {
-		name: '测试站 --> ``` <script>alert(1)</script>',
+		name: '测试站 @octocat --> ``` <script>alert(1)</script>',
 		url: 'https://blog.example.com/',
-		description: '[恶意链接](https://evil.test) & <!-- friend-apply:end -->',
+		description: '[恶意链接](https://evil.test) @admin & <!-- friend-apply:end -->',
 		avatar: 'https://blog.example.com/avatar.png',
 		group: 'creative'
 	}
@@ -87,11 +87,20 @@ test('formatApplyIssueBody escapes markdown injection and round-trips safely thr
 	const title = formatApplyIssueTitle('站点A\r\n伪造行')
 	assert.equal(title, '[友链申请] 站点A 伪造行')
 
+	// 含 Emoji 时按 Unicode 码点截断，避免拆断代理对
+	const emojiTitle = formatApplyIssueTitle('🚀'.repeat(MAX_NAME_LENGTH + 5))
+	assert.equal(emojiTitle, `[友链申请] ${'🚀'.repeat(MAX_NAME_LENGTH)}`)
+	assert.equal(emojiTitle.includes('\uFFFD'), false)
+
 	const body = formatApplyIssueBody(payload)
+	const summaryPart = body.slice(0, body.indexOf(APPLY_BLOCK_START))
 	assert.ok(body.includes(APPLY_BLOCK_START))
 	assert.ok(body.includes(APPLY_BLOCK_END))
 	assert.equal(body.includes('<script>'), false)
-	assert.ok(sanitizeMarkdownText('[a](b)').includes('\\[a\\]\\(b\\)'))
+	assert.equal(summaryPart.includes('@octocat'), false)
+	assert.equal(summaryPart.includes('@admin'), false)
+	assert.ok(summaryPart.includes('@\u200boctocat'))
+	assert.ok(sanitizeMarkdownText('[a](b) @user').includes('\\[a\\]\\(b\\) @\u200buser'))
 
 	const parsed = parseFriendApplicationFromIssue({
 		number: 42,

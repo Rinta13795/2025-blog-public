@@ -48,6 +48,14 @@ function checkAndRecordRateLimit(ip: string, now: number): boolean {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
+	const contentLengthHeader = request.headers.get('content-length')
+	if (contentLengthHeader) {
+		const declaredBytes = Number(contentLengthHeader)
+		if (Number.isFinite(declaredBytes) && declaredBytes > MAX_APPLY_BODY_BYTES) {
+			return NextResponse.json({ error: '提交内容过大，请精简后再试' }, { status: 413 })
+		}
+	}
+
 	let rawText = ''
 	try {
 		rawText = await request.text()

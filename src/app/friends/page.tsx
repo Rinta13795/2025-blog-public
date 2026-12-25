@@ -231,7 +231,10 @@ export default function FriendsPage() {
 			...(app.avatar ? { avatar: app.avatar } : {})
 		}
 		setFriends(prev => [...prev, newFriend])
-		setResolvedIssues(prev => [...prev.filter(item => item.issueNumber !== app.issueNumber), { issueNumber: app.issueNumber, action: 'approved' }])
+		setResolvedIssues(prev => [
+			...prev.filter(item => item.issueNumber !== app.issueNumber),
+			{ issueNumber: app.issueNumber, action: 'approved', friendId: newFriend.id }
+		])
 		toast.success(`已采纳「${app.name}」，点击保存后正式发布`)
 	}
 
@@ -243,6 +246,7 @@ export default function FriendsPage() {
 		if (!confirm(`确定要删除友链「${friend.name}」吗？`)) return
 		dropPendingAvatar(friend.id)
 		setFriends(prev => prev.filter(item => item.id !== friend.id))
+		setResolvedIssues(prev => prev.filter(item => item.friendId !== friend.id))
 	}
 
 	const handleSave = async () => {

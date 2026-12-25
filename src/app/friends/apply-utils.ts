@@ -113,10 +113,12 @@ export function sanitizeMarkdownText(input: string): string {
 		.replace(/[\u0000-\u001f\u007f]/g, '')
 		.replace(/\\/g, '\\\\')
 		.replace(/([`*_{}[\]()#+\-.!|<>~])/g, '\\$1')
+		.replace(/@/g, '@\u200b')
 }
 
 export function formatApplyIssueTitle(name: string): string {
-	return `[友链申请] ${normalizeSingleLine(name).slice(0, MAX_NAME_LENGTH)}`
+	const truncated = Array.from(normalizeSingleLine(name)).slice(0, MAX_NAME_LENGTH).join('')
+	return `[友链申请] ${truncated}`
 }
 
 export function formatApplyIssueBody(data: FriendApplyPayload): string {

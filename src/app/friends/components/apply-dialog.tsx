@@ -81,7 +81,12 @@ export default function ApplyDialog({ onClose }: ApplyDialogProps) {
 	}
 
 	return (
-		<DialogModal open onClose={onClose} className='card max-h-[85vh] w-full max-w-md overflow-y-auto rounded-[28px]'>
+		<DialogModal
+			open
+			onClose={onClose}
+			closeOnEsc={!submitting}
+			disableCloseOnOverlay={submitting}
+			className='card max-h-[85vh] w-full max-w-md overflow-y-auto rounded-[28px]'>
 			<h2 className='text-primary text-xl font-bold'>申请友情链接</h2>
 			<p className='text-secondary mt-1 mb-5 text-xs leading-relaxed'>无需登录账号，以下信息将公开展示在友链页，请勿填写私人联系方式。</p>
 
