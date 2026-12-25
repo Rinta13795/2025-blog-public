@@ -28,7 +28,7 @@ export function FriendCard({ friend, index, isEditMode, onEdit, onDelete }: Frie
 	const cardClassName = cn(
 		'card group relative flex h-full flex-col justify-between overflow-hidden rounded-[28px] p-5 transition-all duration-300',
 		isUnreachable && 'opacity-65',
-		!isEditMode && safeUrl && 'hover:bg-article/80 focus-visible:ring-brand block hover:-translate-y-1 focus-visible:ring-2 focus-visible:outline-none'
+		!isEditMode && safeUrl && 'hover:bg-article/80 focus-visible:ring-brand hover:-translate-y-1 focus-visible:ring-2 focus-visible:outline-none'
 	)
 
 	const content = (
@@ -70,7 +70,9 @@ export function FriendCard({ friend, index, isEditMode, onEdit, onDelete }: Frie
 				</div>
 			</div>
 
-			<p className='text-secondary mt-4 line-clamp-2 min-h-[2.6rem] text-sm leading-relaxed'>{friend.description}</p>
+			<p title={friend.description} className='text-secondary mt-4 line-clamp-2 min-h-[2.6rem] text-sm leading-relaxed'>
+				{friend.description}
+			</p>
 
 			{isEditMode && (
 				<div className='mt-4 flex items-center justify-end gap-2 border-t pt-3'>
@@ -102,7 +104,7 @@ export function FriendCard({ friend, index, isEditMode, onEdit, onDelete }: Frie
 	if (!isEditMode && safeUrl) {
 		return (
 			<motion.div {...motionProps} className='h-full'>
-				<a href={safeUrl} target='_blank' rel='noopener noreferrer' className={cardClassName}>
+				<a href={safeUrl} target='_blank' rel='noopener noreferrer' aria-label={`访问 ${friend.name}（新窗口打开）`} className={cardClassName}>
 					{content}
 				</a>
 			</motion.div>

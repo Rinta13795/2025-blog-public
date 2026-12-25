@@ -18,6 +18,37 @@ type GroupFilter = 'all' | FriendGroupKey
 
 const ease = [0.22, 1, 0.36, 1] as const
 
+function matchesFriendQuery(item: FriendItem, normalizedQuery: string): boolean {
+	if (!normalizedQuery) return true
+	return (
+		item.name.toLowerCase().includes(normalizedQuery) ||
+		item.description.toLowerCase().includes(normalizedQuery) ||
+		item.url.toLowerCase().includes(normalizedQuery)
+	)
+}
+
+function mergeSavedAvatarUrls(
+	saved: FriendItem[],
+	pendingAvatars: Map<string, PendingFriendAvatar>,
+	currentLocalUrls: Record<string, string>
+): Record<string, string> {
+	const nextLocal = { ...currentLocalUrls }
+	for (const item of saved) {
+		const pending = pendingAvatars.get(item.id)
+		if (pending && item.avatar) {
+			nextLocal[item.avatar] = pending.previewUrl
+		}
+	}
+	// 已被保存接管的预览 URL 留在 localAvatarUrls 中，未关联的释放掉
+	pendingAvatars.forEach((pending, id) => {
+		const savedItem = saved.find(item => item.id === id)
+		if (!savedItem?.avatar || nextLocal[savedItem.avatar] !== pending.previewUrl) {
+			URL.revokeObjectURL(pending.previewUrl)
+		}
+	})
+	return nextLocal
+}
+
 export default function FriendsPage() {
 	const [friends, setFriends] = useState<FriendItem[]>(() => initialList as FriendItem[])
 	const [originalFriends, setOriginalFriends] = useState<FriendItem[]>(() => initialList as FriendItem[])
@@ -32,13 +63,19 @@ export default function FriendsPage() {
 	const keyInputRef = useRef<HTMLInputElement>(null)
 
 	const pendingRef = useRef(pendingAvatars)
-	pendingRef.current = pendingAvatars
 	const localUrlsRef = useRef(localAvatarUrls)
-	localUrlsRef.current = localAvatarUrls
 
 	const { isAuth, setPrivateKey } = useAuthStore()
 	const { siteContent } = useConfigStore()
 	const hideEditButton = siteContent.hideEditButton ?? false
+
+	useEffect(() => {
+		pendingRef.current = pendingAvatars
+	}, [pendingAvatars])
+
+	useEffect(() => {
+		localUrlsRef.current = localAvatarUrls
+	}, [localAvatarUrls])
 
 	useEffect(() => {
 		return () => {
@@ -59,22 +96,16 @@ export default function FriendsPage() {
 	const normalizedSearch = searchTerm.trim().toLowerCase()
 	const showSearch = friends.length >= 6
 
-	const matchesQuery = (item: FriendItem) => {
-		if (!normalizedSearch) return true
-		return (
-			item.name.toLowerCase().includes(normalizedSearch) ||
-			item.description.toLowerCase().includes(normalizedSearch) ||
-			item.url.toLowerCase().includes(normalizedSearch)
-		)
-	}
-
 	const activeFriends = useMemo(
-		() => displayedFriends.filter(item => item.status !== 'unreachable' && matchesQuery(item)),
+		() => displayedFriends.filter(item => item.status !== 'unreachable' && matchesFriendQuery(item, normalizedSearch)),
 		[displayedFriends, normalizedSearch]
 	)
 
 	const unreachableFriends = useMemo(
-		() => displayedFriends.filter(item => item.status === 'unreachable' && (filter === 'all' || item.group === filter) && matchesQuery(item)),
+		() =>
+			displayedFriends.filter(
+				item => item.status === 'unreachable' && (filter === 'all' || item.group === filter) && matchesFriendQuery(item, normalizedSearch)
+			),
 		[displayedFriends, filter, normalizedSearch]
 	)
 
@@ -140,20 +171,7 @@ export default function FriendsPage() {
 		setIsSaving(true)
 		try {
 			const saved = await pushFriends({ friends, pendingAvatars })
-			const nextLocal = { ...localAvatarUrls }
-			for (const item of saved) {
-				const pending = pendingAvatars.get(item.id)
-				if (pending && item.avatar) {
-					nextLocal[item.avatar] = pending.previewUrl
-				}
-			}
-			// 已被保存接管的预览 URL 留在 localAvatarUrls 中，未关联的释放掉
-			pendingAvatars.forEach((pending, id) => {
-				const savedItem = saved.find(item => item.id === id)
-				if (!savedItem?.avatar || nextLocal[savedItem.avatar] !== pending.previewUrl) {
-					URL.revokeObjectURL(pending.previewUrl)
-				}
-			})
+			const nextLocal = mergeSavedAvatarUrls(saved, pendingAvatars, localAvatarUrls)
 			setLocalAvatarUrls(nextLocal)
 			setPendingAvatars(new Map())
 			setFriends(saved)
@@ -163,9 +181,8 @@ export default function FriendsPage() {
 			console.error('Failed to save friends:', error)
 			const message = error instanceof Error ? error.message : '未知错误'
 			toast.error(`保存失败: ${message}`)
-		} finally {
-			setIsSaving(false)
 		}
+		setIsSaving(false)
 	}
 
 	const handleChoosePrivateKey = async (file: File) => {

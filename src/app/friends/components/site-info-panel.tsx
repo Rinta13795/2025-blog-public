@@ -21,8 +21,12 @@ const EXCHANGE_NOTES = [
 
 async function copyTextWithFallback(text: string): Promise<void> {
 	if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-		await navigator.clipboard.writeText(text)
-		return
+		try {
+			await navigator.clipboard.writeText(text)
+			return
+		} catch {
+			// 受限环境下剪贴板 API 抛错时自动回落到 execCommand 兜底
+		}
 	}
 
 	const textarea = document.createElement('textarea')

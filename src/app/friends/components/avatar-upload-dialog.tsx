@@ -20,7 +20,10 @@ export default function AvatarUploadDialog({ currentAvatar, onClose, onSubmit }:
 	const fileInputRef = useRef<HTMLInputElement>(null)
 	const submittedRef = useRef(false)
 	const previewRef = useRef<{ file: File; previewUrl: string } | null>(null)
-	previewRef.current = previewFile
+
+	useEffect(() => {
+		previewRef.current = previewFile
+	}, [previewFile])
 
 	useEffect(() => {
 		return () => {

@@ -11,7 +11,7 @@ interface FriendAvatarProps {
 	className?: string
 }
 
-const FALLBACK_TONES = ['bg-brand/15 text-brand', 'bg-brand-secondary/20 text-primary', 'bg-secondary/15 text-primary', 'bg-brand/20 text-primary'] as const
+const FALLBACK_TONES = ['bg-brand/15 text-primary', 'bg-brand-secondary/20 text-primary', 'bg-secondary/15 text-primary', 'bg-brand/20 text-primary'] as const
 
 function pickTone(name: string): string {
 	let hash = 0

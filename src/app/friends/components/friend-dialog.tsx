@@ -41,7 +41,10 @@ export default function FriendDialog({ friend, resolvePreview, onClose, onSave }
 
 	const savedRef = useRef(false)
 	const pendingRef = useRef<PendingFriendAvatar | null>(null)
-	pendingRef.current = pendingAvatar
+
+	useEffect(() => {
+		pendingRef.current = pendingAvatar
+	}, [pendingAvatar])
 
 	useEffect(() => {
 		return () => {
@@ -158,7 +161,12 @@ export default function FriendDialog({ friend, resolvePreview, onClose, onSave }
 
 	return (
 		<>
-			<DialogModal open onClose={handleClose} className='card max-h-[85vh] w-full max-w-md overflow-y-auto rounded-[28px]'>
+			<DialogModal
+				open
+				onClose={handleClose}
+				closeOnEsc={!showAvatarDialog}
+				disableCloseOnOverlay={showAvatarDialog}
+				className='card max-h-[85vh] w-full max-w-md overflow-y-auto rounded-[28px]'>
 				<h2 className='text-primary mb-5 text-xl font-bold'>{friend ? '编辑友链' : '添加友链'}</h2>
 
 				<form onSubmit={handleSubmit} className='space-y-4'>

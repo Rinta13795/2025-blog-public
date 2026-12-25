@@ -32,13 +32,12 @@ export function formatSiteInfo(format: SiteInfoFormat): string {
 	}
 
 	if (format === 'yaml') {
-		const escapeYaml = (value: string) => value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
 		return [
-			`name: "${escapeYaml(MY_SITE_INFO.name)}"`,
-			`url: "${escapeYaml(MY_SITE_INFO.url)}"`,
-			`avatar: "${escapeYaml(MY_SITE_INFO.avatar)}"`,
-			`description: "${escapeYaml(MY_SITE_INFO.description)}"`,
-			`rss: "${escapeYaml(MY_SITE_INFO.rss)}"`
+			`name: ${JSON.stringify(MY_SITE_INFO.name)}`,
+			`url: ${JSON.stringify(MY_SITE_INFO.url)}`,
+			`avatar: ${JSON.stringify(MY_SITE_INFO.avatar)}`,
+			`description: ${JSON.stringify(MY_SITE_INFO.description)}`,
+			`rss: ${JSON.stringify(MY_SITE_INFO.rss)}`
 		].join('\n')
 	}
 
